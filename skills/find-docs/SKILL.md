@@ -1,10 +1,13 @@
 ---
 name: find-docs
-description: "Look up authoritative documentation when library, framework, API or tool behavior requires current or version-specific verification."
+description: "Look up library, framework, SDK or tool API documentation (signatures, options, configuration, version migration) before using general web search."
 effort: standard
 ---
 
 # Documentation Lookup
+
+Use this skill first for any library or framework API question. General web search (current events, vendor
+pages, sources outside official docs) is outside its scope.
 
 ## Tool precedence
 

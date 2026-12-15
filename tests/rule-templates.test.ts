@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { listTemplates, parseTemplate, renderRule, run } from "../skills/peaklab.sync-ai-docs/scripts/render-rule.ts";
 
 const skillRoot = resolve(import.meta.dir, "../skills/peaklab.sync-ai-docs");
-const unscoped = ["patterns/multi-tenant", "patterns/server-actions", "validation-auth/better-auth"];
+const unscoped = ["patterns/multi-tenant", "patterns/server-actions", "validation-auth/better-auth", "patterns/external-docs"];
 
 describe("bundled rule rendering", () => {
   test("repository rules match their declared template inputs", () => {
@@ -16,7 +16,7 @@ describe("bundled rule rendering", () => {
   });
   test("every catalogue asset has valid metadata and renders deterministically", () => {
     const ids = listTemplates();
-    expect(ids).toHaveLength(31);
+    expect(ids).toHaveLength(32);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) {
       const output = renderRule(id);

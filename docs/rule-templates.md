@@ -1,6 +1,6 @@
 # Shared rule templates
 
-The 31 reviewed templates live inside
+The 32 reviewed templates live inside
 [`skills/peaklab.sync-ai-docs/assets/templates/`](../skills/peaklab.sync-ai-docs/assets/templates/).
 Installing that skill includes the templates and renderer; no global template directory,
 repository build or extra npm package is required. Existing personal templates are unchanged.
@@ -9,7 +9,7 @@ repository build or extra npm package is required. Existing personal templates a
 
 Install `peaklab.sync-ai-docs`, then ask it to regenerate rules for the current project's actual
 stack. It inspects existing instructions and code, selects relevant templates, proposes changes
-and preserves local adaptations. It does not install all 31 rules or upgrade the project's stack.
+and preserves local adaptations. It does not install all 32 rules or upgrade the project's stack.
 
 From this source checkout, preview a rule with Bun 1.3+:
 
@@ -52,7 +52,7 @@ The [2026-10-29 review record](../skills/peaklab.sync-ai-docs/references/templat
 records fourteen updated templates, sixteen retained templates and the new React TanStack Start
 rule. Framework detection selects Start separately from Next.js and preserves installed-version
 limits. The repository's TypeScript and Python outputs remain unchanged because their templates
-were retained. Renderer tests check all 31 bundled assets; API/runtime compatibility remains
+were retained. Renderer tests check all 32 bundled assets; API/runtime compatibility remains
 separate evidence, as described in the review record.
 
 ## Audit decisions
