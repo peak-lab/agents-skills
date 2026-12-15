@@ -53,6 +53,7 @@ Other:
 | `Dockerfile` / compose file | `infra/docker.md` | `docker.md` |
 | `use-cases/`+`gateways/`+`domain/` in src | `patterns/clean-architecture.md` | `clean-architecture.md` |
 | `tenantId`/`organizationId` in schema | `patterns/multi-tenant.md` | `multi-tenant.md` |
+| agents configured with a docs index (Context7) or web search MCP | `patterns/external-docs.md` | `external-docs.md` |
 
 Read selected templates completely. Skip irrelevant rules and language guidance already covered
 by project instructions. For an unsupported stack, use only evidenced project conventions and
