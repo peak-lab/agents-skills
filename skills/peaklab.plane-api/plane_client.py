@@ -32,6 +32,10 @@ RETRY_DELAYS = (2.0, 5.0, 15.0, 30.0)
 MAX_RETRY_DELAY = max(RETRY_DELAYS)
 MAX_REQUEST_ATTEMPTS = len(RETRY_DELAYS) + 1
 RETRYABLE_HTTP_CODES = frozenset((429, 500, 502, 503, 504))
+# A stalled TCP connect (Cloudflare edge hiccup) should fail fast and be retried.
+REQUEST_TIMEOUT = 15
+# Methods safe to resend when the server may already have received the request.
+IDEMPOTENT_METHODS = frozenset(("GET", "HEAD", "OPTIONS", "PUT", "DELETE"))
 
 
 class PlaneConfigError(ValueError):
@@ -164,7 +168,7 @@ class PlaneClient:
     def project(self):
         return self.config.project
 
-    def request(self, method, path, data=None, timeout=30):
+    def request(self, method, path, data=None, timeout=REQUEST_TIMEOUT):
         req = urllib.request.Request(
             f"{self.project.base_url}{path}",
             method=method,
@@ -177,15 +181,39 @@ class PlaneClient:
             req.add_header("Content-Type", "application/json")
             req.data = json.dumps(data).encode("utf-8")
 
-        response = self._urlopen_with_retry(req, timeout)
-        raw = INVALID_JSON_CONTROL_CHARS.sub("", response.read().decode())
+        body = self._read_with_retry(req, timeout)
+        raw = INVALID_JSON_CONTROL_CHARS.sub("", body.decode())
         return json.loads(raw)
+
+    @classmethod
+    def _read_with_retry(cls, req, timeout, attempts=MAX_REQUEST_ATTEMPTS):
+        """Open and read the body; a stalled body read is retried for idempotent methods."""
+        attempts = max(1, min(attempts, MAX_REQUEST_ATTEMPTS))
+        idempotent = req.get_method() in IDEMPOTENT_METHODS
+        for attempt in range(attempts):
+            response = cls._urlopen_with_retry(req, timeout)
+            try:
+                return response.read()
+            except (TimeoutError, ConnectionError):
+                if attempt == attempts - 1 or not idempotent:
+                    raise
+                time.sleep(RETRY_DELAYS[attempt])
+            finally:
+                response.close()
 
     @staticmethod
     def _urlopen_with_retry(req, timeout, attempts=MAX_REQUEST_ATTEMPTS):
-        """Retry rate limits and transient server failures with bounded backoff."""
+        """Retry rate limits, transient server failures and network drops.
+
+        A URLError means the request was never fully sent (connect or send
+        failed), so it is retried for every method. A timeout or reset while
+        waiting for the response may come after the server acted, so it is
+        retried only for idempotent methods: a POST is never sent twice.
+        """
         attempts = max(1, min(attempts, MAX_REQUEST_ATTEMPTS))
+        idempotent = req.get_method() in IDEMPOTENT_METHODS
         for attempt in range(attempts):
+            last_attempt = attempt == attempts - 1
             try:
                 return urllib.request.urlopen(req, timeout=timeout)
             except urllib.error.HTTPError as error:
@@ -204,6 +232,14 @@ class PlaneClient:
                     if retry_after is not None
                     else RETRY_DELAYS[attempt]
                 )
+            except urllib.error.URLError:
+                if last_attempt:
+                    raise
+                time.sleep(RETRY_DELAYS[attempt])
+            except (TimeoutError, ConnectionError):
+                if last_attempt or not idempotent:
+                    raise
+                time.sleep(RETRY_DELAYS[attempt])
 
     def results(self, path, max_pages=100):
         """Return every row for a list endpoint, following Plane's cursor pagination.
