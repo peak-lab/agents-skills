@@ -142,6 +142,87 @@ class PlaneClientRetryTests(unittest.TestCase):
         )
         self.assertTrue(all(error.fp.closed for error in errors))
 
+    @patch("plane_client.time.sleep")
+    @patch("plane_client.urllib.request.urlopen")
+    def test_connect_failure_is_retried_for_any_method(self, urlopen, sleep):
+        post = urllib.request.Request(
+            "https://plane.example/api/v1/test", data=b"{}", method="POST"
+        )
+        response = object()
+        urlopen.side_effect = [urllib.error.URLError(TimeoutError("timed out")), response]
+
+        result = plane_client.PlaneClient._urlopen_with_retry(post, 15)
+
+        self.assertIs(result, response)
+        sleep.assert_called_once_with(2.0)
+
+    @patch("plane_client.time.sleep")
+    @patch("plane_client.urllib.request.urlopen")
+    def test_response_timeout_is_retried_for_get(self, urlopen, sleep):
+        response = object()
+        urlopen.side_effect = [TimeoutError("timed out"), ConnectionResetError(), response]
+
+        result = plane_client.PlaneClient._urlopen_with_retry(self.request, 15)
+
+        self.assertIs(result, response)
+        self.assertEqual(sleep.call_args_list, [call(2.0), call(5.0)])
+
+    @patch("plane_client.time.sleep")
+    @patch("plane_client.urllib.request.urlopen")
+    def test_response_timeout_is_not_retried_for_post(self, urlopen, sleep):
+        post = urllib.request.Request(
+            "https://plane.example/api/v1/test", data=b"{}", method="POST"
+        )
+        urlopen.side_effect = TimeoutError("timed out")
+
+        with self.assertRaises(TimeoutError):
+            plane_client.PlaneClient._urlopen_with_retry(post, 15)
+
+        self.assertEqual(urlopen.call_count, 1)
+        sleep.assert_not_called()
+
+    @patch("plane_client.time.sleep")
+    @patch("plane_client.urllib.request.urlopen")
+    def test_network_failure_raises_after_five_calls(self, urlopen, sleep):
+        urlopen.side_effect = urllib.error.URLError("unreachable")
+
+        with self.assertRaises(urllib.error.URLError):
+            plane_client.PlaneClient._urlopen_with_retry(self.request, 15)
+
+        self.assertEqual(urlopen.call_count, 5)
+        self.assertEqual(
+            sleep.call_args_list,
+            [call(2.0), call(5.0), call(15.0), call(30.0)],
+        )
+
+    @patch("plane_client.time.sleep")
+    @patch("plane_client.urllib.request.urlopen")
+    def test_body_read_timeout_is_retried_for_get(self, urlopen, sleep):
+        stalled = io.BytesIO(b"")
+        stalled.read = lambda *a: (_ for _ in ()).throw(TimeoutError("read timed out"))
+        urlopen.side_effect = [stalled, io.BytesIO(b'{"ok": true}')]
+
+        body = plane_client.PlaneClient._read_with_retry(self.request, 15)
+
+        self.assertEqual(body, b'{"ok": true}')
+        sleep.assert_called_once_with(2.0)
+
+    @patch("plane_client.time.sleep")
+    @patch("plane_client.urllib.request.urlopen")
+    def test_body_read_timeout_is_not_retried_for_post(self, urlopen, sleep):
+        post = urllib.request.Request(
+            "https://plane.example/api/v1/test", data=b"{}", method="POST"
+        )
+        stalled = io.BytesIO(b"")
+        stalled.read = lambda *a: (_ for _ in ()).throw(TimeoutError("read timed out"))
+        urlopen.return_value = stalled
+
+        with self.assertRaises(TimeoutError):
+            plane_client.PlaneClient._read_with_retry(post, 15)
+
+        self.assertEqual(urlopen.call_count, 1)
+        sleep.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

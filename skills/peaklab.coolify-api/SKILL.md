@@ -111,7 +111,7 @@ REST-only operations (everything else: use the MCP tool from the routing table):
 | Create env var | `api('POST', f'/applications/{uuid}/envs', {'key':'K','value':'V','is_preview':False})` |
 | Update env var | `api('PATCH', f'/applications/{uuid}/envs', {'key':'K','value':'new','is_preview':False})` |
 | Delete env var | `api('DELETE', f'/applications/{uuid}/envs/{env_uuid}')` |
-| Deploy on a non-MCP instance | `api('GET', f'/deploy?uuid={uuid}&force=false')` |
+| Deploy on a non-MCP instance | `api('POST', f'/deploy?uuid={uuid}&force=false')` |
 
 Creation payloads and services env endpoints: [references/endpoints.md](references/endpoints.md).
 

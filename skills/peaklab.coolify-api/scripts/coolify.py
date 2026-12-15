@@ -131,7 +131,7 @@ class Coolify:
     def deploy(self, selector: str, force: bool) -> list[str]:
         uuid = self.app_uuid(selector)
         query = urllib.parse.urlencode({"uuid": uuid, "force": str(force).lower()})
-        data = self.request("GET", f"/deploy?{query}")
+        data = self.request("POST", f"/deploy?{query}")
         deployments = data.get("deployments", []) if isinstance(data, dict) else []
         ids = [item.get("deployment_uuid") for item in deployments if item.get("deployment_uuid")]
         if not ids:
